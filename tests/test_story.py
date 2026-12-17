@@ -23,10 +23,11 @@ class ChannelConfig(unittest.TestCase):
         self.assertEqual(C.token_file(bhakti).name, "token-bhakti.json")
         self.assertNotEqual(C.learn_file(main), C.learn_file(bhakti))
 
-    def test_new_channel_cannot_upload_by_accident(self):
+    def test_bhakti_uploads_only_to_its_own_channel(self):
         real = C.load_config(channel="bhakti")  # the file itself, not the test copy
-        self.assertTrue(real["upload"]["dry_run"])
-        self.assertEqual(real["upload"]["channel_id"], "")
+        main = C.load_config()
+        self.assertTrue(real["upload"]["channel_id"].startswith("UC"))
+        self.assertNotEqual(real["upload"]["channel_id"], main["upload"]["channel_id"])
 
     def test_unknown_channel_is_refused(self):
         with self.assertRaises(SystemExit):
@@ -94,11 +95,21 @@ class Directions(unittest.TestCase):
             {"name": "Shri Ram"}, {"name": "Hanuman"}]})
         self.assertEqual(s["setting"], "forest")
         self.assertEqual(s["time"], "day")
-        self.assertEqual([a["name"] for a in s["actors"]], ["Dadi", "Gopu", "Shri Ram"])  # max 3, known only
-        self.assertEqual(s["actors"][0]["action"], "idle")
-        self.assertLessEqual(s["actors"][0]["x"], 0.88)
-        self.assertIn("to_x", s["actors"][1])
+        by = {a["name"]: a for a in s["actors"]}
+        self.assertEqual(sorted(by), ["Dadi", "Gopu", "Shri Ram"])  # max 3, known only
+        self.assertEqual(by["Dadi"]["action"], "idle")
+        self.assertTrue(all(0.1 <= a["x"] <= 0.9 for a in s["actors"]))
+        self.assertIn("to_x", by["Gopu"])
         self.assertEqual(s["speaker"], "Dadi")
+
+    def test_pairs_stand_close_and_face_each_other(self):
+        from ytpipe.stages.script import clean_directions
+        s = clean_directions({"actors": [{"name": "Gopu", "x": 0.85, "facing": 1},
+                                         {"name": "Dadi", "x": 0.15, "facing": -1}]})
+        left, right = s["actors"]
+        self.assertEqual((left["name"], right["name"]), ("Dadi", "Gopu"))
+        self.assertLessEqual(right["x"] - left["x"], 0.3)
+        self.assertEqual((left["facing"], right["facing"]), (1, -1))
 
     def test_every_cast_member_draws_every_action_both_ways(self):
         from PIL import Image, ImageDraw

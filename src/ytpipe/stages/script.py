@@ -100,6 +100,16 @@ def clean_directions(scene: dict) -> dict:
         if act["action"] == "walk":
             act["to_x"] = min(max(float(a.get("to_x", x + 0.25)), 0.1), 0.9)
         actors.append(act)
+    if len(actors) >= 2:  # people in a scene stand close and face each other
+        actors.sort(key=lambda a: a["x"])
+        span = 0.26 if len(actors) == 2 else 0.4
+        for i, a in enumerate(actors):
+            new_x = 0.5 - span / 2 + span * i / (len(actors) - 1)
+            if a["action"] == "walk":
+                a["to_x"] = new_x
+            else:
+                a["x"] = new_x
+            a["facing"] = 1 if i < len(actors) / 2 else -1
     scene["actors"] = actors
     names = [a["name"] for a in actors]
     if scene.get("speaker") not in names:

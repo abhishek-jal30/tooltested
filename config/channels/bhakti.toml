@@ -2,7 +2,7 @@
 # Use with: ytpipe --channel bhakti ...   (runs go to runs-bhakti/, sign-in to secrets/token-bhakti.json)
 
 [channel]
-name = "Bhakti (name TBD)"
+name = "DadiKiKahaniyan"   # @DadiKiKahaniyan03
 niche = "Hindu devotional stories (bhakti) for Indian families: Ramayana, Krishna leela, Shiv katha, Hanuman, saint and festival stories, retold faithfully and respectfully"
 language = "hi"
 language_name = "Hindi (Devanagari script)"
@@ -62,7 +62,7 @@ require_demo = false
 [upload]
 dry_run = true             # stays true until the owner says otherwise for THIS channel
 privacy = "private"
-channel_id = ""            # set to the new channel's UC... id once it exists; uploads refuse until then
+channel_id = "UCU9et3erf3cRW8ceS-5vLgw"  # DadiKiKahaniyan (@DadiKiKahaniyan03): uploads refuse any other channel
 category_id = "1"          # Film & Animation
 made_for_kids = false      # family audience; answer honestly per YouTube's "made for kids" rules
 publish_at_utc_hour = 13   # 18:30 IST
