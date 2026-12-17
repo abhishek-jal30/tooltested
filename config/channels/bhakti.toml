@@ -12,7 +12,7 @@ target_countries = ["IN"]
 llm = "anthropic"
 tts = "edge"
 llm_model = "claude-sonnet-5-5"
-tts_voice = "hi-IN-MadhurNeural"
+tts_voice = "hi-IN-SwaraNeural"   # Dadi tells the stories, so a female narrator
 images = "mock"       # mock = placeholder art (free). A real generator is chosen by the owner (paid).
 
 [research]
@@ -33,7 +33,7 @@ note the source in the angle. Prefer stories with emotion, a clear bhakti lesson
 or weekday devotion. Titles in Hindi (Devanagari), honest, may use one emoji. Never copy another channel's characters."""
 
 [format]
-kind = "story"        # slides (default) | story (illustrated scenes + Ken Burns motion)
+kind = "animated"     # slides (default) | story (still illustrations + Ken Burns) | animated (free 2D cartoon)
 
 [story]
 style = "warm 2D Indian storybook illustration, soft painterly shading, rich saffron, gold and deep blue palette, gentle cinematic lighting, expressive faces, traditional Indian setting, no text, no letters, no watermark"

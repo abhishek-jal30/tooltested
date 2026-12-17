@@ -47,9 +47,15 @@ def run(run, cfg):
     w, h, fps = cfg["video"]["width"], cfg["video"]["height"], cfg["video"]["fps"]
     scenes, timings = run.load("script.json"), run.load("timings.json")
     story = cfg.get("format", {}).get("kind") == "story"
+    animated = cfg.get("format", {}).get("kind") == "animated"
     clips = []
     for s, t in zip(scenes, timings):
         out = run.p("clips", f"scene_{s['id']:02d}.mp4")
+        if animated:  # already rendered with its narration by the visuals stage
+            if not out.exists():
+                raise SystemExit(f"Missing {out}: re-run from visuals.")
+            clips.append(out)
+            continue
         audio, dur = str(run.root / t["audio"]), str(t["duration"])
         demo = demo_path(run, s["id"])
         enc = ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", str(fps), "-c:a", "aac", "-ar", "44100", "-ac", "2"]

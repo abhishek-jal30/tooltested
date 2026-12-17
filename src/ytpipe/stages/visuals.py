@@ -95,8 +95,45 @@ def run_story(run, cfg):
     run.save("image_prompts.json", made)
 
 
+def animation_jobs(run, cfg) -> list[dict]:
+    v = cfg["video"]
+    jobs = []
+    for s, t in zip(run.load("script.json"), run.load("timings.json")):
+        z = (1.0, 1.06) if s["id"] % 2 else (1.06, 1.0)  # alternate push-in / pull-out
+        jobs.append(dict(out_path=str(run.p("clips", f"scene_{s['id']:02d}.mp4")),
+                         audio_path=str(run.root / t["audio"]), w=v["width"], h=v["height"], fps=v["fps"],
+                         setting=s["setting"], actors=s["actors"], speaker=s.get("speaker"),
+                         duration=t["duration"], time=s["time"], zoom=z))
+    return jobs
+
+
+def run_animated(run, cfg):
+    """Render every scene as an animated clip (with its narration), several scenes at once."""
+    import os
+    from concurrent.futures import ProcessPoolExecutor
+
+    from ..anim import render_job, still
+
+    jobs = animation_jobs(run, cfg)
+    run.p("clips").mkdir(parents=True, exist_ok=True)
+    for s in run.load("script.json"):  # stills: thumbnail source and a quick visual check
+        still(str(run.p("frames", f"scene_{s['id']:02d}.png")), s["setting"], s["actors"], s["time"])
+    workers = max(1, min(len(jobs), (os.cpu_count() or 2) - 2, cfg["video"].get("render_workers", 8)))
+    print(f"[visuals] animating {len(jobs)} scenes on {workers} processes", flush=True)
+    if workers == 1:
+        for j in jobs:
+            render_job(j)
+        return
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        for done in pool.map(render_job, jobs):
+            print(f"[visuals]   {done.rsplit(os.sep, 1)[-1]}", flush=True)
+
+
 def run(run, cfg):
-    if cfg.get("format", {}).get("kind") == "story":
+    kind = cfg.get("format", {}).get("kind")
+    if kind == "animated":
+        return run_animated(run, cfg)
+    if kind == "story":
         return run_story(run, cfg)
     w, h = cfg["video"]["width"], cfg["video"]["height"]
     bg = gradient(w, h)

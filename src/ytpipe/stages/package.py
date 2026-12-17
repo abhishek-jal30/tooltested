@@ -54,7 +54,7 @@ def run(run, cfg):
     meta["description_full"] = f"{meta['description']}\n\nChapters:\n{chapters}\n"
     run.save("metadata.json", meta)
 
-    if cfg.get("format", {}).get("kind") == "story":
+    if cfg.get("format", {}).get("kind") in ("story", "animated"):
         return story_thumbnail(run, meta, scenes)
 
     from PIL import ImageDraw

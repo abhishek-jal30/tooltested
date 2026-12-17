@@ -48,6 +48,7 @@ class StoryVideo(unittest.TestCase):
         self.cfg = offline_config("bhakti")
         self.cfg["review"].update(require_notes=False, require_demo=False)
         self.cfg["video"].update(width=640, height=360, fps=12)
+        self.cfg["format"]["kind"] = "story"
         self.run = Run.create(Path(self.tmp.name), "story")
 
     def tearDown(self):
@@ -81,6 +82,66 @@ class StoryVideo(unittest.TestCase):
         first = self.run.p("frames", "scene_01.png").stat().st_mtime_ns
         run_pipeline(self.run, self.cfg, start="visuals", until="visuals")  # same generator: kept
         self.assertEqual(self.run.p("frames", "scene_01.png").stat().st_mtime_ns, first)
+
+
+class Directions(unittest.TestCase):
+    def test_unknown_names_settings_actions_are_made_safe(self):
+        from ytpipe.stages.script import clean_directions
+        s = clean_directions({"setting": "moon base", "time": "noon", "speaker": "Ravan", "actors": [
+            {"name": "Ravan", "action": "fight", "x": 0.5},
+            {"name": "Dadi", "action": "dance", "x": 5, "facing": -1},
+            {"name": "Gopu", "action": "walk", "x": 0.2},
+            {"name": "Shri Ram"}, {"name": "Hanuman"}]})
+        self.assertEqual(s["setting"], "forest")
+        self.assertEqual(s["time"], "day")
+        self.assertEqual([a["name"] for a in s["actors"]], ["Dadi", "Gopu", "Shri Ram"])  # max 3, known only
+        self.assertEqual(s["actors"][0]["action"], "idle")
+        self.assertLessEqual(s["actors"][0]["x"], 0.88)
+        self.assertIn("to_x", s["actors"][1])
+        self.assertEqual(s["speaker"], "Dadi")
+
+    def test_every_cast_member_draws_every_action_both_ways(self):
+        from PIL import Image, ImageDraw
+
+        from ytpipe.anim import ACTIONS, CAST, SafeDraw, draw_character
+        img = Image.new("RGB", (400, 300))
+        d = SafeDraw(ImageDraw.Draw(img))
+        for name, look in CAST.items():
+            for action in ACTIONS:
+                for facing in (1, -1):
+                    draw_character(d, look, 200, 280, 200, 1.3, 0.6, facing, 1, action)
+
+    def test_every_setting_and_time_builds(self):
+        from ytpipe.anim import SETTING_NAMES, SKIES, build_setting
+        for name in SETTING_NAMES:
+            for time in SKIES:
+                self.assertEqual(build_setting(name, 320, 180, time).base.size, (320, 180))
+
+
+@unittest.skipUnless(have_ffmpeg(), "needs ffmpeg")
+class AnimatedVideo(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.cfg = offline_config("bhakti")
+        self.cfg["review"].update(require_notes=False, require_demo=False)
+        self.cfg["video"].update(width=320, height=180, fps=8, render_workers=2)
+        self.run = Run.create(Path(self.tmp.name), "anim")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_full_animated_video(self):
+        self.assertEqual(self.cfg["format"]["kind"], "animated")
+        self.assertTrue(run_pipeline(self.run, self.cfg, until="package"))
+        scenes = self.run.load("script.json")
+        self.assertTrue(all(s["setting"] and "actors" in s for s in scenes))
+        for s in scenes:
+            self.assertTrue(self.run.p("clips", f"scene_{s['id']:02d}.mp4").exists())
+            self.assertTrue(self.run.p("frames", f"scene_{s['id']:02d}.png").exists())
+        from ytpipe.media import duration
+        total = sum(t["duration"] for t in self.run.load("timings.json"))
+        self.assertAlmostEqual(duration(self.run.p("final.mp4")), total, delta=1.0)
+        self.assertTrue(self.run.p("thumbnail.png").exists())
 
 
 if __name__ == "__main__":
