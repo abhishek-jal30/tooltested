@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from ytpipe.config import load_config
+from offline import offline_config
 from ytpipe.media import have_ffmpeg
 from ytpipe.pipeline import run_pipeline
 from ytpipe.stages.edit import build_srt, srt_time
@@ -27,7 +27,7 @@ def fresh_run(tmp):
 class OfflineStages(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.cfg = copy.deepcopy(load_config())
+        self.cfg = offline_config()
         self.run = fresh_run(self.tmp.name)
 
     def tearDown(self):
@@ -84,7 +84,7 @@ class OfflineStages(unittest.TestCase):
 class FullRender(unittest.TestCase):
     def test_end_to_end_mock(self):
         with tempfile.TemporaryDirectory() as tmp:
-            cfg = copy.deepcopy(load_config())
+            cfg = offline_config()
             cfg["review"]["require_demo"] = False
             run = fresh_run(tmp)
             run_pipeline(run, cfg, until="package")

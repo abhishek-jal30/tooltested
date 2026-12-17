@@ -6,7 +6,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 from ytpipe import batch as bt
-from ytpipe.config import load_config
+from offline import offline_config
 from ytpipe.pipeline import run_pipeline
 from ytpipe.state import Run
 
@@ -18,7 +18,7 @@ class BatchTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.runs_dir = Path(self.tmp.name) / "runs"
         self.batches_dir = Path(self.tmp.name) / "batches"
-        self.cfg = copy.deepcopy(load_config())
+        self.cfg = offline_config()
         self.cfg["review"]["require_demo"] = False
         self.kw = dict(runs_dir=self.runs_dir, batches_dir=self.batches_dir)
 

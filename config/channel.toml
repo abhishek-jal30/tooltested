@@ -5,7 +5,7 @@ language = "en"
 target_countries = ["US", "GB", "CA", "AU"]
 
 [providers]
-llm = "mock"          # mock | anthropic
+llm = "anthropic"     # mock | anthropic
 tts = "mock"          # mock | edge
 llm_model = "claude-sonnet-5-5"
 tts_voice = "en-US-AndrewNeural"
