@@ -41,5 +41,6 @@ require_demo = false   # true: scenes marked demo_needed need inputs/demo/scene_
 [upload]
 dry_run = false           # owner said "upload for real" on 2026-12-17 after the dry run
 privacy = "private"       # private | unlisted | public
+channel_id = "UCqd0aTENYXiS6tB8YzDRawg"  # Tool Tested (@ToolTested01): uploads refuse any other channel
 category_id = "28"        # Science & Technology
 publish_at_utc_hour = 14  # schedule for next day at this UTC hour (null to disable)

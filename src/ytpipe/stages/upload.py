@@ -45,6 +45,15 @@ def run(run, cfg):
     from ..providers.google_auth import youtube_service
 
     yt = youtube_service()
+    want = cfg["upload"].get("channel_id")
+    if not want:
+        raise SystemExit("Set upload.channel_id in config/channel.toml (the UC... id of the channel to upload to) "
+                         "so a sign-in to the wrong channel can never publish there.")
+    mine = yt.channels().list(part="snippet", mine=True).execute().get("items", [])
+    got = [(c["id"], c["snippet"]["title"]) for c in mine]
+    if want not in [cid for cid, _ in got]:
+        raise SystemExit(f"Refusing to upload: this Google sign-in controls {got or 'no channel'}, not {want}. "
+                         "Delete secrets/token.json and sign in again, choosing the right channel.")
     req = yt.videos().insert(part="snippet,status", body=body,
                              media_body=MediaFileUpload(str(run.p("final.mp4")), chunksize=-1, resumable=True))
     resp = None

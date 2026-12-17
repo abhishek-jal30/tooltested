@@ -156,8 +156,11 @@ class RealUpload(unittest.TestCase):
         self.run.p("approved.flag").write_text("approved")
         self.cfg = offline_config()
         self.cfg["upload"]["dry_run"] = False
+        self.cfg["upload"]["channel_id"] = "UCright"
         self.yt = mock.MagicMock()
         self.yt.videos.return_value.insert.return_value.next_chunk.return_value = (None, {"id": "VID123"})
+        self.yt.channels.return_value.list.return_value.execute.return_value = {
+            "items": [{"id": "UCright", "snippet": {"title": "Tool Tested"}}]}
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -177,6 +180,22 @@ class RealUpload(unittest.TestCase):
         self.assertEqual(rec["video_id"], "VID123")
         self.assertFalse(rec["thumbnail_set"])
         self.assertIn("permissions", rec["thumbnail_error"])
+
+    def test_wrong_channel_is_refused_before_upload(self):
+        self.yt.channels.return_value.list.return_value.execute.return_value = {
+            "items": [{"id": "UCwrong", "snippet": {"title": "Abhishek Jaiswal"}}]}
+        with self.assertRaises(SystemExit) as cm:
+            self.upload()
+        self.assertIn("Refusing to upload", str(cm.exception))
+        self.assertIn("Abhishek Jaiswal", str(cm.exception))
+        self.yt.videos.return_value.insert.assert_not_called()
+        self.assertFalse(self.run.p("upload.json").exists())
+
+    def test_missing_channel_id_is_refused(self):
+        self.cfg["upload"]["channel_id"] = ""
+        with self.assertRaises(SystemExit):
+            self.upload()
+        self.yt.videos.return_value.insert.assert_not_called()
 
     def test_second_run_does_not_upload_again(self):
         self.upload()
