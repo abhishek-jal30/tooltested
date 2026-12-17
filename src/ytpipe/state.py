@@ -11,7 +11,7 @@ class NeedsInput(Exception):
 
 NOTES_TEMPLATE = """# Your notes for this video (REQUIRED - this is what makes the video original)
 # Write: your opinion, what you actually tested, numbers/results, what surprised you,
-# mistakes to avoid. 50+ words. Lines starting with '#' are ignored.
+# mistakes to avoid. 150+ words (review.min_notes_words). Lines starting with '#' are ignored.
 
 """
 

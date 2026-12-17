@@ -33,6 +33,7 @@ scene_pad_seconds = 0.35
 # Originality gates. Keep these ON: fully templated, no-input videos are what
 # YouTube's inauthentic-content policy demonetizes.
 require_notes = true   # inputs/notes.md must hold your own opinions/test results
+min_notes_words = 150  # words of your own notes ('#' lines excluded) before a script is written
 require_demo = true    # scenes marked demo_needed need inputs/demo/scene_NN.mp4
 
 [upload]

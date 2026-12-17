@@ -15,7 +15,7 @@ try:
 except ImportError:
     HAVE_PIL = False
 
-NOTES = "I tested three agents on real tickets. " * 10  # 70+ words
+NOTES = "I tested three agents on real tickets. " * 25  # 175 words, above min_notes_words
 
 
 def fresh_run(tmp):
@@ -39,6 +39,16 @@ class OfflineStages(unittest.TestCase):
         self.assertTrue(self.run.is_done("research"))
         self.assertFalse(self.run.is_done("script"))
         self.assertEqual(self.run.status()["waiting"]["stage"], "script")
+
+    def test_notes_gate_uses_configured_minimum(self):
+        self.assertEqual(self.cfg["review"]["min_notes_words"], 150)  # the channel's real setting
+        self.run.p("inputs", "notes.md").write_text("# questions do not count\n" + "word " * 149)
+        self.assertFalse(run_pipeline(self.run, self.cfg))
+        why = self.run.status()["waiting"]["why"]
+        self.assertIn("150+ words, you have 149", why)
+        self.run.p("inputs", "notes.md").write_text("word " * 150)
+        run_pipeline(self.run, self.cfg, until="script")
+        self.assertTrue(self.run.is_done("script"))
 
     def test_demo_gate_then_voice(self):
         self.assertFalse(run_pipeline(self.run, self.cfg))  # stops at review: demos missing

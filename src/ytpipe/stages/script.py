@@ -24,8 +24,11 @@ def read_notes(run) -> str:
 
 def run(run, cfg):
     notes = read_notes(run)
-    if cfg["review"]["require_notes"] and len(notes.split()) < 50:
-        raise NeedsInput(f"Write your own notes (50+ words) in {run.p('inputs', 'notes.md')}, then re-run.")
+    need = cfg["review"].get("min_notes_words", 50)
+    have = len(notes.split())
+    if cfg["review"]["require_notes"] and have < need:
+        raise NeedsInput(f"Write your own notes ({need}+ words, you have {have}; '#' lines don't count) in "
+                         f"{run.p('inputs', 'notes.md')}, then re-run.")
     idea = run.load("idea.json")
     words = int(cfg["video"]["target_minutes"] * 150)
 

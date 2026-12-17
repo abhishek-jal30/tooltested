@@ -10,7 +10,7 @@ from offline import offline_config
 from ytpipe.pipeline import run_pipeline
 from ytpipe.state import Run
 
-NOTES = "I tested three agents on real tickets. " * 10
+NOTES = "I tested three agents on real tickets. " * 25  # 175 words, above min_notes_words
 
 
 class BatchTests(unittest.TestCase):
