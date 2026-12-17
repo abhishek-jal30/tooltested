@@ -1,0 +1,85 @@
+"""Stage 1: find outlier videos in the niche and propose ranked ideas.
+
+Outlier = a recent video whose views are far above its channel's subscriber count, i.e. demand
+that is not explained by an already-big channel. Needs YOUTUBE_API_KEY; falls back to mock ideas.
+"""
+import json
+import os
+import urllib.parse
+import urllib.request
+from datetime import datetime, timedelta, timezone
+
+from ..config import ROOT
+from ..providers.llm import get_llm
+
+API = "https://www.googleapis.com/youtube/v3"
+
+SYSTEM = (
+    "You are a YouTube strategist for a faceless channel about: {niche}. Audience: {countries}, English. "
+    "From the outlier videos given, propose 5 ORIGINAL video ideas (not copies). Each must have a concrete "
+    "angle the creator can back with a real demo or test. Reply with JSON only: "
+    '[{{"title": str, "angle": str, "query": str, "why_now": str}}].'
+)
+
+
+def _get(path: str, params: dict) -> dict:
+    url = f"{API}/{path}?{urllib.parse.urlencode(params)}"
+    with urllib.request.urlopen(url, timeout=30) as r:
+        return json.load(r)
+
+
+def find_outliers(cfg: dict, key: str) -> list[dict]:
+    rc = cfg["research"]
+    after = (datetime.now(timezone.utc) - timedelta(days=rc["lookback_days"])).strftime("%Y-%m-%dT%H:%M:%SZ")
+    video_ids: set[str] = set()
+    for q in rc["seed_queries"]:
+        res = _get("search", {
+            "part": "snippet", "type": "video", "q": q, "order": "viewCount", "maxResults": 15,
+            "publishedAfter": after, "regionCode": rc["region"], "relevanceLanguage": cfg["channel"]["language"],
+            "key": key,
+        })
+        video_ids.update(i["id"]["videoId"] for i in res.get("items", []))
+    ids = list(video_ids)
+    vids = []
+    for i in range(0, len(ids), 50):
+        vids += _get("videos", {"part": "snippet,statistics", "id": ",".join(ids[i:i + 50]), "key": key})["items"]
+    chan_ids = list({v["snippet"]["channelId"] for v in vids})
+    subs = {}
+    for i in range(0, len(chan_ids), 50):
+        for c in _get("channels", {"part": "statistics", "id": ",".join(chan_ids[i:i + 50]), "key": key})["items"]:
+            subs[c["id"]] = int(c["statistics"].get("subscriberCount", 0))
+    rows = []
+    for v in vids:
+        views = int(v["statistics"].get("viewCount", 0))
+        s = subs.get(v["snippet"]["channelId"], 0)
+        ratio = views / max(s, 1000)
+        if ratio >= rc["min_outlier_ratio"]:
+            rows.append({"title": v["snippet"]["title"], "views": views, "channel_subs": s,
+                         "ratio": round(ratio, 1), "url": f"https://youtu.be/{v['id']}"})
+    return sorted(rows, key=lambda r: -r["ratio"])[:25]
+
+
+def run(run, cfg):
+    key = os.environ.get("YOUTUBE_API_KEY")
+    outliers = find_outliers(cfg, key) if key else []
+    run.save("research/outliers.json", outliers)
+
+    learn_file = ROOT / "data" / "learn.json"
+    learned = json.loads(learn_file.read_text())[-10:] if learn_file.exists() else []
+
+    mock = [
+        {"title": "I Let an AI Agent Do My Job for a Week (Honest Results)",
+         "angle": "Timed test of an agent on real work tasks", "query": "AI agent do my job", "why_now": "mock"},
+        {"title": "5 AI Workflows That Save Software Engineers 10 Hours a Week",
+         "angle": "Before/after timings on real tasks", "query": "AI workflow developers", "why_now": "mock"},
+        {"title": "Will AI Replace Junior Developers? What I Actually Saw",
+         "angle": "Evidence from your own team/projects", "query": "AI replace developers", "why_now": "mock"},
+    ]
+    llm = get_llm(cfg)
+    ideas = llm.complete(
+        SYSTEM.format(niche=cfg["channel"]["niche"], countries=", ".join(cfg["channel"]["target_countries"])),
+        f"Outlier videos:\n{json.dumps(outliers, indent=1)}\n\nOur past results (learn from them):\n{json.dumps(learned)}",
+        mock=mock,
+    )
+    run.save("research/ideas.json", ideas)
+    run.save("idea.json", ideas[0])  # edit idea.json to choose a different one before the script stage

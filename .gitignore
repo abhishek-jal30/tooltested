@@ -1,0 +1,12 @@
+__pycache__/
+*.egg-info/
+.venv/
+.env
+secrets/
+runs/
+batches/
+data/learn.json
+# Setup notes and chat exports that mention a former employer: keep out of the repo
+docs/MOVE-TO-PERSONAL.md
+docs/chat-export.html
+docs/*.pdf

@@ -1,0 +1,42 @@
+[channel]
+name = "CHANGE ME"
+niche = "AI tools and workflows for working professionals (software engineers, analysts)"
+language = "en"
+target_countries = ["US", "GB", "CA", "AU"]
+
+[providers]
+llm = "mock"          # mock | anthropic
+tts = "mock"          # mock | edge
+llm_model = "claude-sonnet-5-5"
+tts_voice = "en-US-AndrewNeural"
+
+[research]
+region = "US"
+lookback_days = 90
+min_outlier_ratio = 3.0   # views / max(channel subscribers, 1000)
+seed_queries = [
+  "AI coding assistant workflow",
+  "automate my job with AI",
+  "AI agents for developers",
+  "will AI replace software engineers",
+  "AI tools for productivity professionals",
+]
+
+[video]
+width = 1920
+height = 1080
+fps = 30
+target_minutes = 8
+scene_pad_seconds = 0.35
+
+[review]
+# Originality gates. Keep these ON: fully templated, no-input videos are what
+# YouTube's inauthentic-content policy demonetizes.
+require_notes = true   # inputs/notes.md must hold your own opinions/test results
+require_demo = true    # scenes marked demo_needed need inputs/demo/scene_NN.mp4
+
+[upload]
+dry_run = true            # set false only after your first manual test
+privacy = "private"       # private | unlisted | public
+category_id = "28"        # Science & Technology
+publish_at_utc_hour = 14  # schedule for next day at this UTC hour (null to disable)
