@@ -5,12 +5,14 @@ that is not explained by an already-big channel. Needs YOUTUBE_API_KEY; falls ba
 """
 import json
 import os
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
 from ..config import ROOT
 from ..providers.llm import get_llm
+from ..retry import retry
 
 API = "https://www.googleapis.com/youtube/v3"
 
@@ -22,10 +24,42 @@ SYSTEM = (
 )
 
 
+class _Transient(Exception):
+    """A YouTube error worth retrying (5xx, 429)."""
+
+
+HINTS = {
+    "quotaExceeded": "The daily YouTube quota (10,000 units) is used up; one research run costs about 500. "
+                     "It resets at midnight Pacific time.",
+    "accessNotConfigured": "Enable 'YouTube Data API v3' in your Google Cloud project.",
+    "keyInvalid": "YOUTUBE_API_KEY is wrong or was regenerated: update the environment variable.",
+    "API_KEY_INVALID": "YOUTUBE_API_KEY is wrong or was regenerated: update the environment variable.",
+}
+
+
 def _get(path: str, params: dict) -> dict:
-    url = f"{API}/{path}?{urllib.parse.urlencode(params)}"
-    with urllib.request.urlopen(url, timeout=30) as r:
-        return json.load(r)
+    url = f"{API}/{path}?{urllib.parse.urlencode(params)}"  # holds the key: never print or log it
+
+    def call():
+        try:
+            with urllib.request.urlopen(url, timeout=30) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            try:
+                err = json.loads(e.read().decode("utf-8", "replace"))["error"]
+                msg = err.get("message", "")
+                reasons = [x.get("reason", "") for x in err.get("errors", [])]
+                reasons += [d.get("reason", "") for d in err.get("details", [])]
+            except (ValueError, KeyError, TypeError, AttributeError):
+                msg, reasons = e.reason, []
+            if e.code >= 500 or e.code == 429:
+                raise _Transient(f"HTTP {e.code} {msg}") from None
+            if "API key not valid" in msg:
+                reasons.append("keyInvalid")
+            hint = next((HINTS[r] for r in reasons if r in HINTS), "")
+            raise SystemExit(f"YouTube API '{path}' failed: HTTP {e.code} {'/'.join(filter(None, reasons))}: {msg}\n{hint}".rstrip())
+
+    return retry(call, retry_on=(_Transient, urllib.error.URLError, TimeoutError), what=f"YouTube {path}")
 
 
 def find_outliers(cfg: dict, key: str) -> list[dict]:

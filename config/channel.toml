@@ -1,12 +1,12 @@
 [channel]
-name = "CHANGE ME"
-niche = "AI tools and workflows for working professionals (software engineers, analysts)"
+name = "ToolTested"
+niche = "AI coding agents and workflows, measured on real repos and tickets, for working software engineers"
 language = "en"
 target_countries = ["US", "GB", "CA", "AU"]
 
 [providers]
 llm = "anthropic"     # mock | anthropic
-tts = "mock"          # mock | edge
+tts = "edge"          # mock | edge
 llm_model = "claude-sonnet-5-5"
 tts_voice = "en-US-AndrewNeural"
 
@@ -15,11 +15,11 @@ region = "US"
 lookback_days = 90
 min_outlier_ratio = 3.0   # views / max(channel subscribers, 1000)
 seed_queries = [
-  "AI coding assistant workflow",
-  "automate my job with AI",
+  "AI coding agent workflow",
+  "Claude Code vs Cursor vs Copilot",
   "AI agents for developers",
   "will AI replace software engineers",
-  "AI tools for productivity professionals",
+  "AI code review pull requests",
 ]
 
 [video]

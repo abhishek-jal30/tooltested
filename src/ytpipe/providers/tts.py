@@ -4,6 +4,8 @@ import struct
 import wave
 from pathlib import Path
 
+from ..retry import retry
+
 
 class MockTTS:
     """Writes silence sized to the text (~2.5 words/sec). Offline, stdlib only."""
@@ -31,7 +33,16 @@ class EdgeTTS:
     def synth(self, text: str, out: Path) -> None:
         import edge_tts
 
-        asyncio.run(edge_tts.Communicate(text, self.voice).save(str(out)))
+        def call():
+            asyncio.run(edge_tts.Communicate(text, self.voice).save(str(out)))
+            if not out.exists() or out.stat().st_size == 0:
+                raise RuntimeError("edge-tts returned no audio")
+
+        try:
+            retry(call, attempts=3, what="edge-tts")
+        except Exception as e:
+            raise RuntimeError(f"edge-tts failed 3 times ({type(e).__name__}: {e}). Its endpoint is unofficial and "
+                               "sometimes down: try again later, or switch providers.tts.") from e
 
 
 def get_tts(cfg: dict):
