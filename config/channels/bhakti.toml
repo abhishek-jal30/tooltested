@@ -60,7 +60,7 @@ min_notes_words = 150
 require_demo = false
 
 [upload]
-dry_run = true             # stays true until the owner says otherwise for THIS channel
+dry_run = false            # owner asked to upload on DadiKiKahaniyan (2026-12-18); uploads go up private + scheduled
 privacy = "private"
 channel_id = "UCU9et3erf3cRW8ceS-5vLgw"  # DadiKiKahaniyan (@DadiKiKahaniyan03): uploads refuse any other channel
 category_id = "1"          # Film & Animation
