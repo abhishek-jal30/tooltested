@@ -19,6 +19,22 @@ def font(size: int):
     return ImageFont.load_default(size)
 
 
+MONO_CANDIDATES = [
+    "C:/Windows/Fonts/consola.ttf",
+    "/System/Library/Fonts/Menlo.ttc",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+]
+
+
+def mono_font(size: int):
+    from PIL import ImageFont
+
+    for p in MONO_CANDIDATES:
+        if Path(p).exists():
+            return ImageFont.truetype(p, size)
+    return ImageFont.load_default(size)
+
+
 def wrap(draw, text: str, fnt, max_w: int) -> list[str]:
     lines, cur = [], ""
     for word in text.split():
