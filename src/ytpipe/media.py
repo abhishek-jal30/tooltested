@@ -26,8 +26,9 @@ def duration(path: Path) -> float:
     return float(out.stdout.strip())
 
 
-def ffmpeg(*args: str) -> None:
+def ffmpeg(*args: str, cwd: Path | None = None) -> None:
     need_ffmpeg()
-    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *args], capture_output=True, text=True)
+    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *args], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", cwd=cwd)
     if r.returncode != 0:
         raise RuntimeError(f"ffmpeg failed: {r.stderr.strip()}")

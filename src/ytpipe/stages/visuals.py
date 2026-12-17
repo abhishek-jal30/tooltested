@@ -77,7 +77,27 @@ def render_scene(scene: dict, w: int, h: int, bg=None) -> tuple[Image.Image, int
     return img, y
 
 
+def run_story(run, cfg):
+    """One illustration per scene. Existing images are kept, so a re-run only fills in what is missing."""
+    from ..providers.images import build_prompt, get_images
+
+    w, h = cfg["video"]["width"], cfg["video"]["height"]
+    gen, kind = get_images(cfg), cfg["providers"].get("images", "mock")
+    made = run.load("image_prompts.json") if run.p("image_prompts.json").exists() else {}
+    if made.get("provider") != kind:
+        made = {"provider": kind, "prompts": {}}  # switching generator: redo every image
+    for s in run.load("script.json"):
+        out, prompt = run.p("frames", f"scene_{s['id']:02d}.png"), build_prompt(s, cfg)
+        if not out.exists() or made["prompts"].get(str(s["id"])) != prompt:
+            gen.generate(prompt, out, w, h, seed=s["id"])
+            made["prompts"][str(s["id"])] = prompt
+            run.save("image_prompts.json", made)  # after each image: an interrupted run resumes, not restarts
+    run.save("image_prompts.json", made)
+
+
 def run(run, cfg):
+    if cfg.get("format", {}).get("kind") == "story":
+        return run_story(run, cfg)
     w, h = cfg["video"]["width"], cfg["video"]["height"]
     bg = gradient(w, h)
     for s in run.load("script.json"):

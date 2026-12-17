@@ -9,15 +9,15 @@ SCOPES = [
 SECRETS = ROOT / "secrets"
 
 
-def youtube_service():
-    """OAuth installed-app flow. First call opens a browser; token is cached in secrets/token.json."""
+def youtube_service(token: Path | None = None):
+    """OAuth installed-app flow. First call prints a sign-in link; token is cached (default secrets/token.json)."""
     from google.auth.exceptions import RefreshError
     from google.auth.transport.requests import Request
     from google.oauth2.credentials import Credentials
     from google_auth_oauthlib.flow import InstalledAppFlow
     from googleapiclient.discovery import build
 
-    token, client = SECRETS / "token.json", SECRETS / "client_secret.json"
+    token, client = token or SECRETS / "token.json", SECRETS / "client_secret.json"
     creds = Credentials.from_authorized_user_file(str(token), SCOPES) if token.exists() else None
     if creds and creds.valid:
         return build("youtube", "v3", credentials=creds)

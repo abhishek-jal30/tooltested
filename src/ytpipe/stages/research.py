@@ -10,14 +10,14 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
-from ..config import ROOT
+from ..config import learn_file
 from ..providers.llm import get_llm
 from ..retry import retry
 
 API = "https://www.googleapis.com/youtube/v3"
 
 SYSTEM = (
-    "You are a YouTube strategist for a faceless channel about: {niche}. Audience: {countries}, English. "
+    "You are a YouTube strategist for a faceless channel about: {niche}. Audience: {countries}, {language}. "
     "From the outlier videos given, propose 5 ORIGINAL video ideas (not copies). {backing} Reply with JSON only: "
     '[{{"title": str, "angle": str, "query": str, "why_now": str}}].'
 )
@@ -112,11 +112,16 @@ def made_topics(run) -> list[str]:
 
 def run(run, cfg):
     key = os.environ.get("YOUTUBE_API_KEY")
-    outliers = find_outliers(cfg, key) if key else []
-    run.save("research/outliers.json", outliers)
+    cached = run.p("research", "outliers.json")
+    if key and cached.exists() and datetime.fromtimestamp(cached.stat().st_mtime).date() == datetime.now().date():
+        print("[research] reusing today's YouTube results (no quota spent)", flush=True)
+        outliers = run.load("research/outliers.json")
+    else:
+        outliers = find_outliers(cfg, key) if key else []
+        run.save("research/outliers.json", outliers)
 
-    learn_file = ROOT / "data" / "learn.json"
-    learned = json.loads(learn_file.read_text())[-10:] if learn_file.exists() else []
+    lf = learn_file(cfg)
+    learned = json.loads(lf.read_text(encoding="utf-8"))[-10:] if lf.exists() else []
 
     mock = [
         {"title": "I Let an AI Agent Do My Job for a Week (Honest Results)",
@@ -129,11 +134,13 @@ def run(run, cfg):
     llm = get_llm(cfg)
     ideas = llm.complete(
         SYSTEM.format(niche=cfg["channel"]["niche"], countries=", ".join(cfg["channel"]["target_countries"]),
-                      backing=BACKING_NOTES if cfg["review"]["require_notes"] else BACKING_EXPLAINER),
+                      language=cfg["channel"].get("language_name", "English"),
+                      backing=cfg["research"].get("idea_rules")
+                      or (BACKING_NOTES if cfg["review"]["require_notes"] else BACKING_EXPLAINER)),
         f"Outlier videos:\n{json.dumps(outliers, indent=1)}\n\nOur past results (learn from them):\n{json.dumps(learned)}"
         f"\n\nTopics we already made or planned (do NOT propose these or close variants):\n"
         f"{json.dumps(made_topics(run), ensure_ascii=False)}",
-        mock=mock,
+        mock=mock, max_tokens=8000,  # non-Latin scripts (Hindi) use far more tokens per idea
     )
     run.save("research/ideas.json", ideas)
     run.save("idea.json", ideas[0])  # edit idea.json to choose a different one before the script stage

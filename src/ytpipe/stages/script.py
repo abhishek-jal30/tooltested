@@ -31,12 +31,54 @@ SYSTEM_NO_NOTES = (
 )
 
 
+# Story format (e.g. the bhakti channel): narrated, illustrated scenes.
+SYSTEM_STORY = (
+    "You write episodes for a faceless YouTube channel: {niche}. Write the narration in {language}, in warm, "
+    "simple spoken style a family enjoys listening to (like a grandmother telling a story), about {words} words "
+    "in total, split into {scenes} scenes. Rules: follow the well-known traditional version of the story and do "
+    "not invent new events about deities or saints; do not quote shlokas, chaupais or verses unless you are "
+    "certain of the exact words (otherwise paraphrase); no fear, threats or curses aimed at the viewer; no "
+    "claims of miracles happening to viewers; no politics or comparison of religions. {frame} {reverence} "
+    "Open with a hook in the first 15 seconds and end with the story's bhakti lesson and a gentle line inviting "
+    "viewers to watch the next episode. Recurring characters: {cast}. "
+    "For each scene, image_prompt is ONE English sentence describing a single illustration (who, doing what, "
+    "where, mood, camera angle); it must not ask for any text in the image. characters lists which recurring "
+    "characters (by exact name) appear in that image. Reply with JSON only: "
+    '[{{"id": int, "heading": str ({language}, 2-5 words), "narration": str, "image_prompt": str, '
+    '"characters": [str]}}].'
+)
+
+
+def story_scenes(run, cfg, idea) -> list[dict]:
+    v, st = cfg["video"], cfg.get("story", {})
+    words = int(v["target_minutes"] * v.get("words_per_minute", 150))
+    chars = st.get("characters", {})
+    system = SYSTEM_STORY.format(
+        niche=cfg["channel"]["niche"], language=cfg["channel"].get("language_name", "English"), words=words,
+        scenes=max(8, round(v["target_minutes"] * 3)), frame=st.get("frame", ""), reverence=st.get("reverence", ""),
+        cast="; ".join(f"{k} ({d})" for k, d in chars.items()) or "none")
+    names = list(chars)[:2]
+    mock = [{"id": i, "heading": f"दृश्य {i}", "narration": f"यह कहानी का दृश्य {i} है। {idea['title']}",
+             "image_prompt": f"Scene {i} of the story: {idea['title']}", "characters": names if i in (1, 4) else []}
+            for i in range(1, 5)]
+    scenes = get_llm(cfg).complete(system, f"Episode idea: {idea}", mock=mock, max_tokens=12000)
+    for s in scenes:
+        s["narration"] = re.sub(r"\s+", " ", s["narration"]).strip()
+        s.setdefault("on_screen", [])
+        s["characters"] = [c for c in s.get("characters", []) if c in chars]
+        s["demo_needed"], s["demo_brief"] = False, ""
+    return scenes
+
+
 def read_notes(run) -> str:
     text = run.p("inputs", "notes.md").read_text(encoding="utf-8-sig")  # -sig: tolerate a Notepad BOM
     return "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("#")).strip()
 
 
 def run(run, cfg):
+    if cfg.get("format", {}).get("kind") == "story":
+        run.save("script.json", story_scenes(run, cfg, run.load("idea.json")))
+        return
     notes = read_notes(run)
     need = cfg["review"].get("min_notes_words", 50)
     have = len(notes.split())

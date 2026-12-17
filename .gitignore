@@ -4,8 +4,11 @@ __pycache__/
 .env
 secrets/
 runs/
+runs-*/
 batches/
-data/learn.json
+batches-*/
+data/learn*.json
+data/*.json
 # Setup notes and chat exports that mention a former employer: keep out of the repo
 docs/MOVE-TO-PERSONAL.md
 docs/chat-export.html

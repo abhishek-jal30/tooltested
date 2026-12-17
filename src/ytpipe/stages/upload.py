@@ -7,7 +7,7 @@ from ..state import NeedsInput
 
 def build_request(run, cfg) -> dict:
     meta, up = run.load("metadata.json"), cfg["upload"]
-    status = {"privacyStatus": up["privacy"], "selfDeclaredMadeForKids": False}
+    status = {"privacyStatus": up["privacy"], "selfDeclaredMadeForKids": bool(up.get("made_for_kids", False))}
     hour = up.get("publish_at_utc_hour")
     slot = run.p("publish_at.json")
     if slot.exists():  # batch schedule wins over the config default
@@ -42,9 +42,10 @@ def run(run, cfg):
     from googleapiclient.errors import HttpError
     from googleapiclient.http import MediaFileUpload
 
+    from ..config import token_file
     from ..providers.google_auth import youtube_service
 
-    yt = youtube_service()
+    yt = youtube_service(token_file(cfg))
     want = cfg["upload"].get("channel_id")
     if not want:
         raise SystemExit("Set upload.channel_id in config/channel.toml (the UC... id of the channel to upload to) "
@@ -53,7 +54,7 @@ def run(run, cfg):
     got = [(c["id"], c["snippet"]["title"]) for c in mine]
     if want not in [cid for cid, _ in got]:
         raise SystemExit(f"Refusing to upload: this Google sign-in controls {got or 'no channel'}, not {want}. "
-                         "Delete secrets/token.json and sign in again, choosing the right channel.")
+                         f"Delete secrets/{token_file(cfg).name} and sign in again, choosing the right channel.")
     req = yt.videos().insert(part="snippet,status", body=body,
                              media_body=MediaFileUpload(str(run.p("final.mp4")), chunksize=-1, resumable=True))
     resp = None

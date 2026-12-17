@@ -3,22 +3,21 @@ import json
 from datetime import date
 from pathlib import Path
 
-from .config import ROOT, load_config
+from .config import batches_dir, load_config, runs_dir
 from .pipeline import STAGES, run_pipeline
 from .state import Run
 
-RUNS = ROOT / "runs"
 
-
-def _run(name: str | None) -> Run:
+def _run(name: str | None, runs: Path) -> Run:
     if not name:
-        return Run.latest(RUNS)
+        return Run.latest(runs)
     p = Path(name)
-    return Run(p if p.exists() else RUNS / name)
+    return Run(p if p.exists() else runs / name)
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="ytpipe", description="Semi-automated faceless YouTube pipeline")
+    ap.add_argument("--channel", "-c", help="channel config: config/channels/<name>.toml (default: config/channel.toml)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     n = sub.add_parser("new", help="create a run folder for one video")
     n.add_argument("slug")
@@ -46,25 +45,28 @@ def main(argv=None):
     bsch.add_argument("--hour", type=int, help="UTC hour (default: upload.publish_at_utc_hour)")
     bsch.add_argument("--start", help="first possible date, YYYY-MM-DD (default: today)")
     args = ap.parse_args(argv)
+    cfg = load_config(channel=args.channel)
+    runs = runs_dir(cfg)
+    print(f"[channel] {cfg['_channel']} ({cfg['channel']['name']})", flush=True)
 
     if args.cmd == "batch":
         from . import batch as bt
 
-        cfg = load_config()
+        kw = dict(runs_dir=runs, batches_dir=batches_dir(cfg))
         if args.bcmd == "new":
-            runs = bt.new_batch(args.name, args.count)
-            print(f"Created batch '{args.name}' with {len(runs)} runs:")
-            for r in runs:
+            made = bt.new_batch(args.name, args.count, **kw)
+            print(f"Created batch '{args.name}' with {len(made)} runs:")
+            for r in made:
                 print(f"  {r.root}")
-            print(f"Next: ytpipe batch run {args.name}  (then write notes.md in each run's inputs/)")
+            print(f"Next: ytpipe batch run {args.name}")
         elif args.bcmd == "run":
-            bt.run_batch(args.name, cfg, until=args.until)
+            bt.run_batch(args.name, cfg, until=args.until, **kw)
         elif args.bcmd == "status":
-            print(bt.status_table(bt.load_runs(args.name)))
+            print(bt.status_table(bt.load_runs(args.name, **kw)))
         elif args.bcmd == "schedule":
             hour = args.hour if args.hour is not None else cfg["upload"].get("publish_at_utc_hour") or 14
             start = date.fromisoformat(args.start) if args.start else date.today()
-            done = bt.schedule_batch(args.name, bt.parse_days(args.days), hour, start)
+            done = bt.schedule_batch(args.name, bt.parse_days(args.days), hour, start, **kw)
             for name, when in done:
                 print(f"{name} -> {when}")
             if not done:
@@ -72,11 +74,10 @@ def main(argv=None):
         return
 
     if args.cmd == "new":
-        run = Run.create(RUNS, args.slug)
-        print(f"Created {run.root}\nNext: write your notes in {run.root / 'inputs' / 'notes.md'}, then: ytpipe run {run.root.name}")
+        run = Run.create(runs, args.slug)
+        print(f"Created {run.root}\nNext: ytpipe run {run.root.name}")
         return
-    run = _run(args.run)
-    cfg = load_config()
+    run = _run(args.run, runs)
     if args.cmd == "run":
         run_pipeline(run, cfg, start=args.start, until=args.until, force=args.force)
     elif args.cmd == "status":

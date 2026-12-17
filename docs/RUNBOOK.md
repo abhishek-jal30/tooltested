@@ -117,6 +117,29 @@ Studio for retention, CTR and traffic sources; the pipeline only stores views, l
 
 Real errors are printed in full; keys and tokens never are.
 
+## More than one channel
+
+`config/channel.toml` is Tool Tested. Each other channel has its own file in `config/channels/`, and
+every command takes `--channel <name>`:
+
+```powershell
+.\.venv\Scripts\ytpipe.exe --channel bhakti batch new wk1 -n 3
+```
+
+Each channel keeps its own runs (`runs-bhakti\`), batches, stats and Google sign-in
+(`secrets\token-bhakti.json`), and its own `upload.channel_id` guard. A new channel starts with
+`dry_run = true` and an empty `channel_id`, so it cannot upload until you set both.
+
+### Bhakti (story format)
+
+- `format.kind = "story"`: Hindi narration (edge-tts `hi-IN-MadhurNeural`) over one illustration per
+  scene, with a slow pan or zoom, Hindi subtitles, and an optional music bed (`video.music_file`).
+- Recurring cast and art style live in `[story]` in `config/channels/bhakti.toml`. Every image prompt
+  repeats them, so the characters stay recognisable.
+- `providers.images = "mock"` draws free placeholder cards. A real image generator costs money per
+  image and is chosen by you. Switching generator redraws every image on the next run.
+- Check every episode for faithfulness to the traditional story and respectful depiction before approving.
+
 ## Rules that stay
 
 - Only you approve videos. Claude Code never runs `ytpipe approve`.

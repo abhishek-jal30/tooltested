@@ -25,10 +25,28 @@ def build_srt(scenes: list[dict], timings: list[dict], chunk_words: int = 10) ->
     return "\n".join(out)
 
 
+LANG3 = {"en": "eng", "hi": "hin"}
+
+
+def ken_burns(scene_id: int, frames: int, w: int, h: int, fps: int) -> str:
+    """Slow zoom or pan over a still image; the move changes from scene to scene."""
+    c = "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
+    moves = [
+        (f"1+0.10*on/{frames}", *c),                                     # zoom in
+        (f"1.10-0.10*on/{frames}", *c),                                  # zoom out
+        ("1.10", f"(iw-iw/zoom)*on/{frames}", c[1]),                     # pan left to right
+        ("1.10", f"(iw-iw/zoom)*(1-on/{frames})", c[1]),                 # pan right to left
+    ]
+    z, x, y = moves[scene_id % len(moves)]
+    return (f"scale={2 * w}:{2 * h},zoompan=z='{z}':x='{x}':y='{y}':d={frames}:s={w}x{h}:fps={fps},"
+            f"format=yuv420p")
+
+
 def run(run, cfg):
     need_ffmpeg()
     w, h, fps = cfg["video"]["width"], cfg["video"]["height"], cfg["video"]["fps"]
     scenes, timings = run.load("script.json"), run.load("timings.json")
+    story = cfg.get("format", {}).get("kind") == "story"
     clips = []
     for s, t in zip(scenes, timings):
         out = run.p("clips", f"scene_{s['id']:02d}.mp4")
@@ -40,6 +58,12 @@ def run(run, cfg):
                   f"tpad=stop_mode=clone:stop_duration=120,format=yuv420p")
             ffmpeg("-i", str(demo), "-i", audio, "-vf", vf, "-af", "apad", "-t", dur,
                    "-map", "0:v", "-map", "1:a", *enc, str(out))
+        elif story:
+            frame = run.p("frames", f"scene_{s['id']:02d}.png")
+            frames = int(t["duration"] * fps) + 1
+            ffmpeg("-i", str(frame), "-i", audio, "-filter_complex",
+                   f"[0:v]{ken_burns(s['id'], frames, w, h, fps)}[v]", "-map", "[v]", "-map", "1:a",
+                   "-af", "apad", "-t", dur, *enc, str(out))
         else:
             frame = run.p("frames", f"scene_{s['id']:02d}.png")
             ffmpeg("-loop", "1", "-framerate", str(fps), "-i", str(frame), "-i", audio, "-af", "apad",
@@ -51,7 +75,23 @@ def run(run, cfg):
     joined = run.p("clips", "joined.mp4")
     ffmpeg("-f", "concat", "-safe", "0", "-i", str(listing), "-c", "copy", str(joined))
 
+    music = cfg["video"].get("music_file")
+    if music:
+        from pathlib import Path
+
+        from ..config import ROOT
+        mp = Path(music) if Path(music).is_absolute() else ROOT / music
+        if not mp.exists():
+            raise SystemExit(f"video.music_file not found: {mp}")
+        mixed = run.p("clips", "with_music.mp4")
+        vol = cfg["video"].get("music_volume", 0.12)
+        ffmpeg("-i", str(joined), "-stream_loop", "-1", "-i", str(mp), "-filter_complex",
+               f"[1:a]volume={vol}[m];[0:a][m]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[a]",
+               "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-ar", "44100", str(mixed))
+        joined = mixed
+
+    lang = LANG3.get(cfg["channel"].get("language", "en"), "eng")
     srt = run.p("captions.srt")
     srt.write_text(build_srt(scenes, timings), encoding="utf-8")  # ffmpeg reads SRT as UTF-8
     ffmpeg("-i", str(joined), "-i", str(srt), "-c", "copy", "-c:s", "mov_text",
-           "-metadata:s:s:0", "language=eng", str(run.p("final.mp4")))
+           "-metadata:s:s:0", f"language={lang}", "-metadata:s:a:0", f"language={lang}", str(run.p("final.mp4")))
