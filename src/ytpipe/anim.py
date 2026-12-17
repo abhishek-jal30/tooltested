@@ -1,4 +1,4 @@
-﻿"""Free 2D cartoon animation drawn in code (Pillow + ffmpeg): no paid services, no AI models.
+"""Free 2D cartoon animation drawn in code (Pillow + ffmpeg): no paid services, no AI models.
 
 Characters are parametric puppets that breathe, blink, act (talk, namaste, bow, walk, sit, offer,
 bless, point, sweep, play flute), and the speaker's mouth follows the loudness of the narration.
@@ -100,6 +100,7 @@ class Look:
     snake: bool = False
     halo: bool = False              # divine glow
     monkey: bool = False
+    lion: bool = False              # Narasimha: mane and lion face
     jewels: bool = False
     prop: str = ""                  # bow | mace | trishul | flute | kamandal | staff | ""
 
@@ -130,6 +131,23 @@ CAST = {
     "Rishi": Look(skin=(196, 146, 108), hair=(236, 236, 236), hair_style="jata", outfit="robe",
                   cloth=(236, 120, 40), cloth2=(200, 90, 30), height=0.96, beard=(240, 240, 240), mala=True,
                   tilak="shaiva", prop="kamandal"),
+    "Prahlad": Look(skin=(226, 176, 132), outfit="dhoti", bare_chest=True, cloth=(250, 200, 60),
+                    cloth2=(230, 120, 40), height=0.62, crown="small", tilak="vaishnav", jewels=True, mala=True),
+    "Hiranyakashipu": Look(skin=(176, 120, 90), hair=(30, 20, 20), hair_style="long", outfit="dhoti",
+                           bare_chest=True, cloth=(120, 40, 60), cloth2=(70, 30, 50), height=1.1, crown="gold",
+                           tilak="none", beard=(30, 20, 20), jewels=True, prop="mace"),
+    "Holika": Look(skin=(196, 140, 104), hair=(25, 20, 20), hair_style="long", outfit="saree",
+                   cloth=(110, 60, 120), cloth2=(230, 170, 50), height=0.96, tilak="dot", jewels=True),
+    "Narasimha": Look(skin=(236, 170, 70), hair=(210, 120, 30), hair_style="none", outfit="dhoti", bare_chest=True,
+                      cloth=(250, 200, 50), cloth2=(220, 60, 40), height=1.12, crown="gold", tilak="vaishnav",
+                      lion=True, halo=True, jewels=True),
+    "Sudama": Look(skin=(180, 132, 98), hair=(40, 30, 30), hair_style="none", outfit="dhoti", bare_chest=True,
+                   cloth=(236, 230, 210), cloth2=(200, 180, 140), height=0.95, tilak="vaishnav", mala=True,
+                   prop="staff"),
+    "Sudama's Wife": Look(skin=(190, 140, 104), hair=(30, 20, 20), hair_style="bun", outfit="saree",
+                          cloth=(200, 120, 80), cloth2=(150, 80, 50), height=0.88, tilak="dot"),
+    "Rukmini": Look(skin=(236, 196, 160), hair=(25, 20, 25), hair_style="long", outfit="saree",
+                    cloth=(220, 50, 90), cloth2=(250, 200, 60), height=0.94, crown="small", jewels=True, halo=True),
     "Villager": Look(skin=(190, 140, 100), outfit="kurta", cloth=(90, 140, 190), cloth2=(240, 240, 230),
                      height=0.97, beard=(40, 30, 30)),
     "Villager Woman": Look(skin=(200, 148, 108), hair=(30, 20, 20), hair_style="bun", outfit="saree",
@@ -366,12 +384,25 @@ def draw_character(d: ImageDraw.ImageDraw, look: Look, x: float, ground: float, 
         ell(hx0 - f * head_r * 0.78, hy0 - head_r * 0.5, head_r * 0.42, head_r * 0.42, fill=look.hair)
     if look.hair_style == "jata":  # top knot
         ell(hx0, hy0 - head_r * 1.25, head_r * 0.48, head_r * 0.55, fill=look.hair)
-    ear_r = head_r * (0.32 if look.monkey else 0.18)
+    if look.lion:  # mane: a ring of soft points around the face
+        pts = []
+        for k in range(24):
+            a = k / 24 * 2 * math.pi
+            r = head_r * (1.62 if k % 2 else 1.3)
+            pts.append(P(hx0 + math.cos(a) * r, hy0 + head_r * 0.15 + math.sin(a) * r))
+        d.polygon(pts, fill=look.hair)
+    ear_r = head_r * (0.32 if look.monkey else 0.26 if look.lion else 0.18)
     for s in (-1, 1):
         ell(hx0 + s * head_r * 0.98, hy0 + head_r * 0.05, ear_r, ear_r * (1 if look.monkey else 1.3),
             fill=look.skin, outline=_shade(look.skin, 0.65), width=line)
     ell(hx0, hy0, head_r, head_r * 1.06, fill=look.skin, outline=_shade(look.skin, 0.65), width=line)
-    if look.monkey:  # lighter face and muzzle
+    if look.lion:  # muzzle and nose
+        ell(hx0, hy0 + head_r * 0.45, head_r * 0.6, head_r * 0.42, fill=(250, 225, 180),
+            outline=_shade((250, 225, 180), 0.7), width=line)
+        nx, ny = P(hx0, hy0 + head_r * 0.22)
+        d.polygon([(nx - head_r * 0.16, ny - head_r * 0.06), (nx + head_r * 0.16, ny - head_r * 0.06),
+                   (nx, ny + head_r * 0.12)], fill=(150, 80, 60))
+    elif look.monkey:  # lighter face and muzzle
         ell(hx0, hy0 + head_r * 0.1, head_r * 0.78, head_r * 0.8, fill=(245, 200, 160))
         ell(hx0 + f * head_r * 0.05, hy0 + head_r * 0.5, head_r * 0.55, head_r * 0.38, fill=(250, 215, 180),
             outline=_shade((250, 215, 180), 0.7), width=line)
@@ -444,11 +475,11 @@ def draw_character(d: ImageDraw.ImageDraw, look: Look, x: float, ground: float, 
             yy = ty - head_r * 0.06 + k * head_r * 0.07
             d.line([(tx - head_r * 0.3, yy), (tx + head_r * 0.3, yy)], fill=(245, 245, 240), width=max(2, int(head_r * 0.04)))
         d.ellipse([tx - head_r * 0.04, ty + head_r * 0.0, tx + head_r * 0.04, ty + head_r * 0.08], fill=(215, 35, 30))
-    if not look.monkey:
+    if not (look.monkey or look.lion):
         nx, ny = P(hx0 + f * head_r * 0.06, hy0 + head_r * 0.22)
         d.arc([nx - head_r * 0.1, ny - head_r * 0.08, nx + head_r * 0.1, ny + head_r * 0.08], 0, 180,
               fill=_shade(look.skin, 0.68), width=max(2, int(head_r * 0.04)))
-    mx, my = P(hx0 + (f * head_r * 0.05 if look.monkey else 0), hy0 + head_r * (0.6 if look.monkey else 0.52))
+    mx, my = P(hx0 + (f * head_r * 0.05 if look.monkey else 0), hy0 + head_r * (0.6 if (look.monkey or look.lion) else 0.52))
     if look.beard:
         ell(hx0, hy0 + head_r * 0.62, head_r * 0.55, head_r * 0.35, fill=look.beard)
     if mouth > 0.08:
@@ -550,7 +581,7 @@ def build_setting(name: str, w: int, h: int, time: str = "day") -> Setting:
     lamps, water, birds = [], None, time in ("day", "dawn")
     ground = h * 0.86
     if name in ("kitchen", "palace"):  # indoors: no clouds or birds
-        clouds, birds = [], False
+        clouds, birds, stars = [], False, []
     if name == "courtyard":
         _hills(d, w, h, 0.48, [_dark((70, 60, 110), time), _dark((90, 70, 110), time)])
         d.rectangle([0, h * 0.34, w, ground], fill=_dark((196, 128, 82), time))
@@ -640,7 +671,10 @@ def build_setting(name: str, w: int, h: int, time: str = "day") -> Setting:
         d.ellipse([w * 0.3, ground - h * 0.04, w * 0.7, ground + h * 0.04], fill=_dark((180, 170, 160), time))
         birds = False
     elif name == "palace":
-        d.rectangle([0, h * 0.2, w, ground], fill=_dark((240, 220, 180), time))
+        d.rectangle([0, 0, w, ground], fill=_dark((240, 220, 180), time))
+        d.rectangle([0, 0, w, h * 0.2], fill=_dark((200, 150, 80), time))  # carved ceiling band
+        for k in range(12):
+            d.ellipse([w * (k / 12 + 0.02), h * 0.06, w * (k / 12 + 0.06), h * 0.13], fill=_dark((245, 200, 70), time))
         for k in range(6):
             px = w * (0.08 + k * 0.17)
             d.rectangle([px - w * 0.02, h * 0.28, px + w * 0.02, ground], fill=_dark((225, 190, 130), time))
