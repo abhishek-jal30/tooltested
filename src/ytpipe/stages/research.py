@@ -18,10 +18,12 @@ API = "https://www.googleapis.com/youtube/v3"
 
 SYSTEM = (
     "You are a YouTube strategist for a faceless channel about: {niche}. Audience: {countries}, English. "
-    "From the outlier videos given, propose 5 ORIGINAL video ideas (not copies). Each must have a concrete "
-    "angle the creator can back with a real demo or test. Reply with JSON only: "
+    "From the outlier videos given, propose 5 ORIGINAL video ideas (not copies). {backing} Reply with JSON only: "
     '[{{"title": str, "angle": str, "query": str, "why_now": str}}].'
 )
+BACKING_NOTES = "Each must have a concrete angle the creator can back with a real demo or test."
+BACKING_EXPLAINER = ("Each must be an explainer, comparison or how-to that can be made from well-established "
+                     "general knowledge, with no personal test, benchmark or first-person experience.")
 
 
 class _Transient(Exception):
@@ -111,7 +113,8 @@ def run(run, cfg):
     ]
     llm = get_llm(cfg)
     ideas = llm.complete(
-        SYSTEM.format(niche=cfg["channel"]["niche"], countries=", ".join(cfg["channel"]["target_countries"])),
+        SYSTEM.format(niche=cfg["channel"]["niche"], countries=", ".join(cfg["channel"]["target_countries"]),
+                      backing=BACKING_NOTES if cfg["review"]["require_notes"] else BACKING_EXPLAINER),
         f"Outlier videos:\n{json.dumps(outliers, indent=1)}\n\nOur past results (learn from them):\n{json.dumps(learned)}",
         mock=mock,
     )

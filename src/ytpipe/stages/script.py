@@ -1,6 +1,7 @@
 """Stage 2: write the script from the chosen idea AND the creator's own notes.
 
-The notes gate is deliberate: it is what keeps each video original rather than templated.
+The notes gate (review.require_notes) keeps each video original rather than templated. With the gate
+off and no notes, the script is a general explainer that makes no first-person or invented claims.
 """
 import re
 
@@ -13,6 +14,19 @@ SYSTEM = (
     "benchmarks, numbers or tests; no filler, no 'in today's video' padding; strong hook in first 15s; "
     "about {words} words total. Scenes where the creator must record a screen demo get demo_needed=true "
     "plus a precise demo_brief. Reply with JSON only: "
+    '[{{"id": int, "heading": str, "narration": str, "on_screen": [str], "demo_needed": bool, "demo_brief": str}}].'
+)
+
+# Used when require_notes is off and the creator gave no (or too few) notes.
+SYSTEM_NO_NOTES = (
+    "You write scripts for a faceless YouTube channel about: {niche}. Audience: working professionals in "
+    "{countries}. There are NO creator notes: this is a general explainer, not a test or review. Rules: never "
+    "write in the first person about personal experience ('I tested', 'in my workflow', 'when I tried'); never "
+    "invent benchmarks, statistics, percentages, prices, release dates or quotes; if a fact may be out of date "
+    "or you are unsure of it, leave it out or say it varies; explain concepts, trade-offs and practical steps "
+    "instead. No filler, no 'in today's video' padding; strong hook in first 15s; about {words} words total. "
+    "on_screen holds short bullet text and may include tiny code or config snippets. Every scene has "
+    "demo_needed=false and demo_brief=\"\". Reply with JSON only: "
     '[{{"id": int, "heading": str, "narration": str, "on_screen": [str], "demo_needed": bool, "demo_brief": str}}].'
 )
 
@@ -43,11 +57,15 @@ def run(run, cfg):
         {"id": 4, "heading": "Verdict", "narration": "So is it worth it? Here is my honest take and who should skip it.",
          "on_screen": ["Verdict"], "demo_needed": False, "demo_brief": ""},
     ]
-    scenes = get_llm(cfg).complete(
-        SYSTEM.format(niche=cfg["channel"]["niche"], countries=", ".join(cfg["channel"]["target_countries"]), words=words),
-        f"Idea: {idea}\n\nCreator's notes (the only source of opinions/results):\n{notes}",
-        mock=mock, max_tokens=8000,
-    )
+    fmt = dict(niche=cfg["channel"]["niche"], countries=", ".join(cfg["channel"]["target_countries"]), words=words)
+    if have >= need:
+        system, prompt = SYSTEM.format(**fmt), f"Idea: {idea}\n\nCreator's notes (the only source of opinions/results):\n{notes}"
+    else:  # notes gate is off and notes are missing: honest general explainer
+        print(f"[script] no-notes mode ({have} words of notes): general explainer, no first-person claims", flush=True)
+        system, prompt = SYSTEM_NO_NOTES.format(**fmt), f"Idea: {idea}"
+        for s in mock:
+            s["demo_needed"], s["demo_brief"] = False, ""
+    scenes = get_llm(cfg).complete(system, prompt, mock=mock, max_tokens=8000)
     for s in scenes:
         s["narration"] = re.sub(r"\s+", " ", s["narration"]).strip()
     run.save("script.json", scenes)

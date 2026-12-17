@@ -30,11 +30,13 @@ target_minutes = 8
 scene_pad_seconds = 0.35
 
 [review]
-# Originality gates. Keep these ON: fully templated, no-input videos are what
-# YouTube's inauthentic-content policy demonetizes.
-require_notes = true   # inputs/notes.md must hold your own opinions/test results
+# Originality gates. Turned OFF on 2026-12-17 by the channel owner's explicit choice
+# ("fully AI, no gates"). Known risk: fully templated, no-input videos are what YouTube's
+# inauthentic-content policy demonetizes. Without notes the script runs in "no-notes mode":
+# general explainer, no first-person tests, no invented numbers.
+require_notes = false  # true: inputs/notes.md must hold your own opinions/test results
 min_notes_words = 150  # words of your own notes ('#' lines excluded) before a script is written
-require_demo = true    # scenes marked demo_needed need inputs/demo/scene_NN.mp4
+require_demo = false   # true: scenes marked demo_needed need inputs/demo/scene_NN.mp4
 
 [upload]
 dry_run = true            # set false only after your first manual test

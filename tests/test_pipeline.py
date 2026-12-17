@@ -50,6 +50,43 @@ class OfflineStages(unittest.TestCase):
         run_pipeline(self.run, self.cfg, until="script")
         self.assertTrue(self.run.is_done("script"))
 
+    def test_no_notes_mode_when_gates_off(self):
+        from unittest import mock
+
+        from ytpipe.stages import script
+        self.cfg["review"].update(require_notes=False, require_demo=False)
+        self.run.p("inputs", "notes.md").write_text("# only questions\n")
+        run_pipeline(self.run, self.cfg, until="research")
+        seen = {}
+
+        class SpyLLM:
+            def complete(self, system, prompt, mock=None, max_tokens=4096):
+                seen.update(system=system, prompt=prompt)
+                return mock
+        with mock.patch.object(script, "get_llm", lambda cfg: SpyLLM()):
+            self.assertTrue(run_pipeline(self.run, self.cfg, until="review"))
+        self.assertIn("NO creator notes", seen["system"])
+        self.assertIn("never invent", seen["system"])
+        self.assertNotIn("Creator's notes", seen["prompt"])
+        self.assertFalse(any(s["demo_needed"] for s in self.run.load("script.json")))
+
+    def test_notes_are_used_when_present_even_with_gate_off(self):
+        from unittest import mock
+
+        from ytpipe.stages import script
+        self.cfg["review"]["require_notes"] = False
+        run_pipeline(self.run, self.cfg, until="research")
+        seen = {}
+
+        class SpyLLM:
+            def complete(self, system, prompt, mock=None, max_tokens=4096):
+                seen.update(system=system, prompt=prompt)
+                return mock
+        with mock.patch.object(script, "get_llm", lambda cfg: SpyLLM()):
+            run_pipeline(self.run, self.cfg, until="script")
+        self.assertIn("ONLY the creator's notes", seen["system"])
+        self.assertIn("I tested three agents", seen["prompt"])
+
     def test_demo_gate_then_voice(self):
         self.assertFalse(run_pipeline(self.run, self.cfg))  # stops at review: demos missing
         self.assertEqual(self.run.status()["waiting"]["stage"], "review")
