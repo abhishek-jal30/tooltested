@@ -49,6 +49,14 @@ class BatchTests(unittest.TestCase):
         titles = [r.load("idea.json")["title"] for r in runs]
         self.assertEqual(len(set(titles)), 3)
 
+    def test_research_is_told_which_topics_were_already_made(self):
+        from ytpipe.stages.research import made_topics
+        old = Run.create(self.runs_dir, "old-video")
+        old.save("idea.json", {"title": "CLAUDE.md vs AGENTS.md — explained"})
+        runs = self.make(2)
+        runs[0].save("idea.json", {"title": "current run's own idea"})
+        self.assertEqual(made_topics(runs[0]), ["CLAUDE.md vs AGENTS.md — explained"])
+
     def test_too_many_videos_for_ideas_is_rejected(self):
         self.make(5)  # mock research returns 3 ideas
         with self.assertRaises(SystemExit):

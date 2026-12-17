@@ -95,6 +95,21 @@ def find_outliers(cfg: dict, key: str) -> list[dict]:
     return sorted(rows, key=lambda r: -r["ratio"])[:25]
 
 
+def made_topics(run) -> list[str]:
+    """Titles of ideas already chosen in other runs, so research does not propose them again."""
+    titles = []
+    for f in sorted(run.root.parent.glob("*/idea.json")):
+        if f.parent == run.root:
+            continue
+        try:
+            t = json.loads(f.read_text(encoding="utf-8")).get("title")
+        except (ValueError, OSError, AttributeError):
+            continue
+        if t and t not in titles:
+            titles.append(t)
+    return titles
+
+
 def run(run, cfg):
     key = os.environ.get("YOUTUBE_API_KEY")
     outliers = find_outliers(cfg, key) if key else []
@@ -115,7 +130,9 @@ def run(run, cfg):
     ideas = llm.complete(
         SYSTEM.format(niche=cfg["channel"]["niche"], countries=", ".join(cfg["channel"]["target_countries"]),
                       backing=BACKING_NOTES if cfg["review"]["require_notes"] else BACKING_EXPLAINER),
-        f"Outlier videos:\n{json.dumps(outliers, indent=1)}\n\nOur past results (learn from them):\n{json.dumps(learned)}",
+        f"Outlier videos:\n{json.dumps(outliers, indent=1)}\n\nOur past results (learn from them):\n{json.dumps(learned)}"
+        f"\n\nTopics we already made or planned (do NOT propose these or close variants):\n"
+        f"{json.dumps(made_topics(run), ensure_ascii=False)}",
         mock=mock,
     )
     run.save("research/ideas.json", ideas)

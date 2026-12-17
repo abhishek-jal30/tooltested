@@ -27,11 +27,17 @@ def youtube_service():
         except RefreshError:
             # Apps in "Testing" status get refresh tokens that Google revokes after 7 days.
             print("Saved Google sign-in expired (normal every 7 days while the OAuth app is in Testing). "
-                  "A browser window will open: sign in again with the channel's account.", flush=True)
+                  "Sign in again with the channel's account.", flush=True)
             creds = None
     if not creds or not creds.valid:
         if not client.exists():
             raise SystemExit(f"Missing {client}. Create a Google OAuth 'Desktop app' client first (see README).")
-        creds = InstalledAppFlow.from_client_secrets_file(str(client), SCOPES).run_local_server(port=0)
+        # No auto-open: the default browser profile may belong to a different channel.
+        creds = InstalledAppFlow.from_client_secrets_file(str(client), SCOPES).run_local_server(
+            port=0, open_browser=False, prompt="select_account",
+            authorization_prompt_message=(
+                "\nGoogle sign-in needed. Open this link in the browser profile that is signed in to the "
+                "CHANNEL's Google account, choose that channel, then allow access:\n{url}\n"
+                "Keep this window open until the page says the authentication flow has completed."))
     token.write_text(creds.to_json(), encoding="utf-8")
     return build("youtube", "v3", credentials=creds)

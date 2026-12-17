@@ -3,9 +3,12 @@
 Automates ~80% of a video: research -> script -> voice -> visuals -> edit -> package -> upload -> analytics.
 You supply the 20% that makes each video original (notes, real screen demos, a final watch).
 
-**Why not 100% automatic:** YouTube demonetizes generic, repetitive, template-based mass-produced content
-(July 2026 clarification of its inauthentic-content policy). Two gates in `config/channel.toml` enforce
-originality: `require_notes` and `require_demo`. Don't turn them off for a real channel.
+**Operating it week to week: see [docs/RUNBOOK.md](docs/RUNBOOK.md).**
+
+**Originality gates:** YouTube demonetizes generic, repetitive, template-based mass-produced content
+(July 2026 clarification of its inauthentic-content policy). Two gates in `config/channel.toml`,
+`require_notes` and `require_demo`, require your own notes and screen demos. With both off, scripts
+run in "no-notes mode": general explainers, no first-person claims, no invented numbers.
 
 ## Flow
 
@@ -50,15 +53,17 @@ YouTube API audit.
 ## Setup
 
 ```bash
-brew install ffmpeg
-python3 -m venv .venv && source .venv/bin/activate
-pip install -e .
+brew install ffmpeg                      # Windows: winget install Gyan.FFmpeg
+python3 -m venv .venv && source .venv/bin/activate   # Windows: py -m venv .venv
+pip install -e .                         # Windows: .\.venv\Scripts\pip install -e .
 ```
 
 Defaults use **mock** providers (offline, no keys). To go real, edit `config/channel.toml`:
 `llm = "anthropic"` (needs `ANTHROPIC_API_KEY`), `tts = "edge"`, set `YOUTUBE_API_KEY`, and put a Google
-OAuth *Desktop app* client at `secrets/client_secret.json` (YouTube Data API v3 enabled). First upload opens a
-browser once to authorize. Keep `dry_run = true` until you've inspected `upload.json` from a dry run.
+OAuth *Desktop app* client at `secrets/client_secret.json` (YouTube Data API v3 enabled), and set
+`upload.channel_id` to your channel's `UC...` id (uploads refuse any other channel). The first upload
+prints a sign-in link to open in the browser profile of the channel's account. Keep `dry_run = true`
+until you've inspected `upload.json` from a dry run.
 
 ## Tests
 
