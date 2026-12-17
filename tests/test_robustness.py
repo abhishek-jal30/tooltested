@@ -141,6 +141,50 @@ class EdgeTTSRetry(unittest.TestCase):
         self.assertIn("edge-tts failed 3 times", str(cm.exception))
 
 
+class RealUpload(unittest.TestCase):
+    """Real-upload path with a fake YouTube client: a refused thumbnail must not lose the video id."""
+
+    def setUp(self):
+        from offline import offline_config
+        from ytpipe.state import Run
+
+        self.tmp = tempfile.TemporaryDirectory()
+        self.run = Run.create(Path(self.tmp.name), "up")
+        self.run.save("metadata.json", {"title": "t", "description_full": "d", "tags": []})
+        self.run.p("final.mp4").write_bytes(b"x")
+        self.run.p("thumbnail.png").write_bytes(b"x")
+        self.run.p("approved.flag").write_text("approved")
+        self.cfg = offline_config()
+        self.cfg["upload"]["dry_run"] = False
+        self.yt = mock.MagicMock()
+        self.yt.videos.return_value.insert.return_value.next_chunk.return_value = (None, {"id": "VID123"})
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def upload(self):
+        from ytpipe.stages import upload
+        with mock.patch("ytpipe.providers.google_auth.youtube_service", return_value=self.yt), \
+                mock.patch("googleapiclient.http.MediaFileUpload"):
+            upload.run(self.run, self.cfg)
+
+    def test_refused_thumbnail_keeps_video_id(self):
+        from googleapiclient.errors import HttpError
+        resp = mock.Mock(status=403, reason="The authenticated user doesn't have permissions")
+        self.yt.thumbnails.return_value.set.return_value.execute.side_effect = HttpError(resp, b"{}")
+        self.upload()
+        rec = self.run.load("upload.json")
+        self.assertEqual(rec["video_id"], "VID123")
+        self.assertFalse(rec["thumbnail_set"])
+        self.assertIn("permissions", rec["thumbnail_error"])
+
+    def test_second_run_does_not_upload_again(self):
+        self.upload()
+        self.assertTrue(self.run.load("upload.json")["thumbnail_set"])
+        self.upload()
+        self.assertEqual(self.yt.videos.return_value.insert.call_count, 1)
+
+
 class GoogleSignInExpiry(unittest.TestCase):
     def test_revoked_refresh_token_falls_back_to_browser_sign_in(self):
         from google.auth.exceptions import RefreshError

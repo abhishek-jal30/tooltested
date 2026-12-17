@@ -39,7 +39,7 @@ min_notes_words = 150  # words of your own notes ('#' lines excluded) before a s
 require_demo = false   # true: scenes marked demo_needed need inputs/demo/scene_NN.mp4
 
 [upload]
-dry_run = true            # set false only after your first manual test
+dry_run = false           # owner said "upload for real" on 2026-12-17 after the dry run
 privacy = "private"       # private | unlisted | public
 category_id = "28"        # Science & Technology
 publish_at_utc_hour = 14  # schedule for next day at this UTC hour (null to disable)

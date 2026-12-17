@@ -9,9 +9,10 @@ os.environ.pop("YOUTUBE_API_KEY", None)
 
 
 def offline_config() -> dict:
-    """Mock providers, and both originality gates ON so the gate tests test them; tests that need a gate
+    """Mock providers, dry-run uploads, and both originality gates ON so the gate tests test them; tests that need a gate
     off turn it off themselves."""
     cfg = copy.deepcopy(load_config())
     cfg["providers"].update(llm="mock", tts="mock")
     cfg["review"].update(require_notes=True, require_demo=True)
+    cfg["upload"]["dry_run"] = True  # never touch the real channel, whatever channel.toml says
     return cfg

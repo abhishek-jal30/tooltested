@@ -31,10 +31,15 @@ def run(run, cfg):
         batch = json.loads(meta_file.read_text()).get("batch")
         if batch:
             raise NeedsInput(f"Assign a release slot first: ytpipe batch schedule {batch}")
+    prior = run.load("upload.json") if run.p("upload.json").exists() else {}
+    if prior.get("video_id"):  # never post the same video twice, even if a later step failed
+        print(f"Already uploaded as https://youtu.be/{prior['video_id']}; not uploading again.")
+        return
     body = build_request(run, cfg)
     if cfg["upload"]["dry_run"]:
         run.save("upload.json", {"dry_run": True, "request": body})
         return
+    from googleapiclient.errors import HttpError
     from googleapiclient.http import MediaFileUpload
 
     from ..providers.google_auth import youtube_service
@@ -46,5 +51,15 @@ def run(run, cfg):
     while resp is None:
         _, resp = req.next_chunk()
     vid = resp["id"]
-    yt.thumbnails().set(videoId=vid, media_body=MediaFileUpload(str(run.p("thumbnail.png")))).execute()
-    run.save("upload.json", {"dry_run": False, "video_id": vid, "request": body})
+    record = {"dry_run": False, "video_id": vid, "request": body, "thumbnail_set": False}
+    run.save("upload.json", record)  # saved first: a failure below must not cause a duplicate upload
+    print(f"Uploaded: https://youtu.be/{vid}", flush=True)
+    try:
+        yt.thumbnails().set(videoId=vid, media_body=MediaFileUpload(str(run.p("thumbnail.png")))).execute()
+        record["thumbnail_set"] = True
+    except HttpError as e:
+        record["thumbnail_error"] = str(getattr(e, "reason", e))
+        print(f"WARNING: video uploaded, but the custom thumbnail was refused ({record['thumbnail_error']}). "
+              "Custom thumbnails need a phone-verified channel (youtube.com/verify); then set thumbnail.png "
+              "in YouTube Studio.", flush=True)
+    run.save("upload.json", record)
